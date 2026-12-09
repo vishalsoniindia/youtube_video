@@ -132,11 +132,6 @@
     // =====================
 
     const btn = document.getElementById("btn");
-    const result = document.getElementById("result");
-    const latEl = document.getElementById("lat");
-    const lngEl = document.getElementById("lng");
-    const accEl = document.getElementById("acc");
-    const mapsLink = document.getElementById("mapsLink");
     const accuracyWarn = document.getElementById("accuracyWarn");
     const errorNote = document.getElementById("errorNote");
     const sentNote = document.getElementById("sentNote");
@@ -152,7 +147,6 @@
 
     btn.addEventListener("click", () => {
       resetNotes();
-      result.classList.remove("show");
 
       if (!("geolocation" in navigator)) {
         showNote(errorNote, "This browser does not support location access. Try a modern browser such as Chrome, Safari, or Firefox.");
@@ -175,17 +169,6 @@
       const accuracy = pos.coords.accuracy; // meters
       const time = new Date().toISOString();
       const mapsUrl = "https://www.google.com/maps/search/?api=1&query=" + lat + "," + lng;
-
-      latEl.textContent = lat.toFixed(6);
-      lngEl.textContent = lng.toFixed(6);
-      accEl.textContent = Math.round(accuracy) + " m";
-      mapsLink.href = mapsUrl;
-      result.classList.add("show");
-
-      if (accuracy > 100) {
-        showNote(accuracyWarn, "⚠ Accuracy is about " + Math.round(accuracy) +
-          " m, so this location may be imprecise. Try again outdoors or with Wi-Fi on for a better fix.");
-      }
 
       btn.disabled = false;
       btn.textContent = "Retry Open";
