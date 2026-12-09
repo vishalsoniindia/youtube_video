@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Location Capture — Delivery Test</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #171a21;
+      --border: #272b35;
+      --text: #e8eaed;
+      --muted: #9aa0ac;
+      --accent: #2f6df6;
+      --accent-press: #255ad1;
+      --ok: #28a745;
+      --warn: #e0a800;
+      --err: #e5534b;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 24px 16px 48px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-top: 24px;
+    }
+    h1 { font-size: 1.3rem; margin: 0 0 6px; }
+    p.lead { color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; line-height: 1.4; }
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 12px;
+      padding: 16px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: #fff;
+      background: var(--accent);
+      cursor: pointer;
+      transition: background 0.15s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button:hover { background: var(--accent-press); }
+    button:disabled { opacity: 0.6; cursor: default; }
+    .result {
+      margin-top: 20px;
+      display: none;
+    }
+    .result.show { display: block; }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.95rem;
+    }
+    .row:last-of-type { border-bottom: 0; }
+    .row .label { color: var(--muted); }
+    .row .value { font-variant-numeric: tabular-nums; text-align: right; word-break: break-word; }
+    a.maps {
+      display: inline-block;
+      margin-top: 14px;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    a.maps:hover { text-decoration: underline; }
+    .note {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      line-height: 1.45;
+      display: none;
+    }
+    .note.show { display: block; }
+    .note.warn { background: rgba(224,168,0,0.12); border: 1px solid rgba(224,168,0,0.4); color: #ffd864; }
+    .note.err  { background: rgba(229,83,75,0.12);  border: 1px solid rgba(229,83,75,0.4);  color: #ff9a93; }
+    .note.ok   { background: rgba(40,167,69,0.12);   border: 1px solid rgba(40,167,69,0.4);   color: #7ee08f; }
+    .spinner {
+      display: inline-block;
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: -3px;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .foot { margin-top: 22px; color: var(--muted); font-size: 0.8rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>📍 Confirm your location</h1>
+    <p class="lead">Tap the button to share your current location for delivery. Your device will ask for permission first.</p>
+
+    <button id="btn" type="button">Use my location</button>
+
+    <div class="note warn" id="accuracyWarn"></div>
+    <div class="note err"  id="errorNote"></div>
+    <div class="note ok"   id="sentNote"></div>
+
+    <section class="result" id="result" aria-live="polite">
+      <div class="row"><span class="label">Latitude</span><span class="value" id="lat">—</span></div>
+      <div class="row"><span class="label">Longitude</span><span class="value" id="lng">—</span></div>
+      <div class="row"><span class="label">Accuracy</span><span class="value" id="acc">—</span></div>
+      <a class="maps" id="mapsLink" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>
+    </section>
+
+    <p class="foot">This page only reads your location after you tap the button and grant permission.</p>
+  </main>
+
+  <script>
+    // ====== CONFIG ======
+    // Paste your Apps Script Web App /exec URL here.
+    const ENDPOINT = "https://script.google.com/macros/s/AKfycby3rtb9LtoAJRR5eBSbGJLhqkcY_n_uh8ojPaTK3ZS6ewTl92RFh3gTz1iLAzmmGK8F/exec";
+    // Where to send the person after a successful capture.
+    // Leave as "" for no redirect (just shows "Sent ✓").
+    // Set to your own app/confirmation URL, e.g. "https://yourapp.com/order/confirm".
+    const REDIRECT_URL = "";
+    // Delay before redirecting, so "Sent ✓" is visible (milliseconds).
+    const REDIRECT_DELAY_MS = 1500;
+    // =====================
+
+    const btn = document.getElementById("btn");
+    const result = document.getElementById("result");
+    const latEl = document.getElementById("lat");
+    const lngEl = document.getElementById("lng");
+    const accEl = document.getElementById("acc");
+    const mapsLink = document.getElementById("mapsLink");
+    const accuracyWarn = document.getElementById("accuracyWarn");
+    const errorNote = document.getElementById("errorNote");
+    const sentNote = document.getElementById("sentNote");
+
+    function hide(el) { el.classList.remove("show"); }
+    function showNote(el, msg) { el.textContent = msg; el.classList.add("show"); }
+
+    function resetNotes() {
+      hide(accuracyWarn);
+      hide(errorNote);
+      hide(sentNote);
+    }
+
+    btn.addEventListener("click", () => {
+      resetNotes();
+      result.classList.remove("show");
+
+      if (!("geolocation" in navigator)) {
+        showNote(errorNote, "This browser does not support location access. Try a modern browser such as Chrome, Safari, or Firefox.");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>Getting location…';
+
+      navigator.geolocation.getCurrentPosition(onSuccess, onError, {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0
+      });
+    });
+
+    function onSuccess(pos) {
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      const accuracy = pos.coords.accuracy; // meters
+      const time = new Date().toISOString();
+      const mapsUrl = "https://www.google.com/maps/search/?api=1&query=" + lat + "," + lng;
+
+      latEl.textContent = lat.toFixed(6);
+      lngEl.textContent = lng.toFixed(6);
+      accEl.textContent = Math.round(accuracy) + " m";
+      mapsLink.href = mapsUrl;
+      result.classList.add("show");
+
+      if (accuracy > 100) {
+        showNote(accuracyWarn, "⚠ Accuracy is about " + Math.round(accuracy) +
+          " m, so this location may be imprecise. Try again outdoors or with Wi-Fi on for a better fix.");
+      }
+
+      btn.disabled = false;
+      btn.textContent = "Update location";
+
+      sendToSheet({
+        lat: lat,
+        lng: lng,
+        accuracy: accuracy,
+        time: time,
+        mapsLink: mapsUrl,
+        userAgent: navigator.userAgent
+      });
+    }
+
+    function onError(err) {
+      btn.disabled = false;
+      btn.textContent = "Use my location";
+
+      let msg;
+      switch (err.code) {
+        case err.PERMISSION_DENIED:
+          msg = "Location permission was denied. To re-enable it, tap the lock icon (🔒) in your browser's address bar, " +
+                "set Location to \"Allow\", then reload the page and try again.";
+          break;
+        case err.POSITION_UNAVAILABLE:
+          msg = "Your location could not be determined right now. Check that location services are on for your device, then try again.";
+          break;
+        case err.TIMEOUT:
+          msg = "Getting your location took too long. Make sure you're not in airplane mode, then tap the button again.";
+          break;
+        default:
+          msg = "Something went wrong while getting your location. Please try again.";
+      }
+      showNote(errorNote, msg);
+    }
+
+    function sendToSheet(payload) {
+      if (!ENDPOINT || ENDPOINT.indexOf("PASTE_YOUR") === 0) {
+        showNote(errorNote, "No backend endpoint is configured yet (set ENDPOINT in index.html).");
+        return;
+      }
+
+      btn.disabled = true;
+      const prevLabel = btn.textContent;
+      btn.innerHTML = '<span class="spinner"></span>Sending…';
+
+      fetch(ENDPOINT, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      })
+      .then(() => {
+        // With mode:"no-cors" the response is opaque; reaching here means the
+        // request was dispatched successfully.
+        showNote(sentNote, "Sent ✓  Your location has been shared.");
+        if (REDIRECT_URL) {
+          showNote(sentNote, "Sent ✓  Redirecting…");
+          setTimeout(function () { window.location.href = REDIRECT_URL; }, REDIRECT_DELAY_MS);
+        }
+      })
+      .catch(() => {
+        showNote(errorNote, "Could not send your location. Check your connection and try again.");
+      })
+      .finally(() => {
+        btn.disabled = false;
+        btn.textContent = prevLabel || "Update location";
+      });
+    }
+  </script>
+</body>
+</html>
